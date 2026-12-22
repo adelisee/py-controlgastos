@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control de Gastos · Proyecto personal</title>
+  <meta name="description" content="Aplicación personal para controlar los gastos del día a día. Hecha con Java, SQLite y JavaScript.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='5' y='5' width='54' height='54' rx='14' fill='%23f04f2e' stroke='%23191512' stroke-width='5'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23fffcf2' font-family='Arial' font-weight='bold'%3E%E2%82%AC%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=6">
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="marca">
+      <div class="logo">€</div>
+      <div>
+        <h1>Control de Gastos</h1>
+        <p class="subtitulo">Tus finanzas, claras y bonitas</p>
+      </div>
+    </div>
+    <button id="btnHoy" class="btn-hoy" hidden title="Volver al mes actual">Hoy</button>
+    <nav class="mes-nav" aria-label="Cambiar de mes">
+      <button id="mesAnt" title="Mes anterior" aria-label="Mes anterior">‹</button>
+      <span id="mesLabel" class="mes-label">—</span>
+      <button id="mesSig" title="Mes siguiente" aria-label="Mes siguiente">›</button>
+    </nav>
+  </header>
+
+  <!-- cinta con el resumen del mes -->
+  <div class="cinta" aria-hidden="true">
+    <div class="cinta-inner" id="cintaInner"><span>CARGANDO… ✕ </span><span>CARGANDO… ✕ </span></div>
+  </div>
+
+  <main class="contenedor">
+
+    <!-- hero: cifra del mes rotulada -->
+    <section class="hero" aria-label="Resumen del mes">
+      <div class="hero-texto">
+        <p class="anotacion">// resumen — <span id="heroMes">—</span></p>
+        <p class="hero-cifra">
+          <mark class="rotulador" id="statTotal"><span class="esqueleto" style="width:250px"></span></mark>
+          <span id="compMes" class="comp-pill" hidden></span>
+        </p>
+        <div class="presupuesto" id="presupuesto">
+          <div class="presupuesto-barra"><div class="presupuesto-relleno" id="presupuestoRelleno"></div></div>
+          <span class="presupuesto-texto" id="presupuestoTexto"></span>
+          <button type="button" class="btn-editar-presupuesto" id="btnEditarPresupuesto"
+                  title="Cambiar el presupuesto mensual" aria-label="Cambiar el presupuesto mensual">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          </button>
+          <form class="form-presupuesto" id="formPresupuesto">
+            <label class="etiqueta-oculta" for="inputPresupuesto">Presupuesto mensual en euros</label>
+            <input type="number" id="inputPresupuesto" min="1" max="1000000" step="any" inputmode="decimal" required>
+            <span class="euro-sufijo" aria-hidden="true">€</span>
+            <button type="submit" class="btn-mini" title="Guardar" aria-label="Guardar presupuesto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            </button>
+            <button type="button" class="btn-mini" id="btnCancelarPresupuesto" title="Cancelar" aria-label="Cancelar la edición del presupuesto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+            </button>
+          </form>
+        </div>
+        <div class="fichas">
+          <div class="ficha">
+            <span class="ficha-etiqueta">N.º de gastos</span>
+            <span class="ficha-valor" id="statNum"><span class="esqueleto" style="width:32px"></span></span>
+          </div>
+          <div class="ficha">
+            <span class="ficha-etiqueta">Media por gasto</span>
+            <span class="ficha-valor" id="statMedia"><span class="esqueleto" style="width:64px"></span></span>
+          </div>
+          <div class="ficha">
+            <span class="ficha-etiqueta">Mayor gasto</span>
+            <span class="ficha-valor" id="statMayor" title=""><span class="esqueleto" style="width:64px"></span></span>
+          </div>
+        </div>
+      </div>
+      <div class="notas" aria-hidden="true">
+        <span class="nota nota-1">gastado este mes ✍</span>
+        <span class="nota nota-2" id="notaPresupuesto"></span>
+      </div>
+    </section>
+
+    <div class="layout">
+      <!-- Columna izquierda: formulario + lista -->
+      <div class="columna">
+
+        <section class="tarjeta">
+          <h2>Nuevo gasto</h2>
+          <form id="formGasto" autocomplete="off">
+            <div class="campo">
+              <label for="concepto">Concepto</label>
+              <input id="concepto" name="concepto" type="text" placeholder="p. ej. Compra semanal" maxlength="60">
+              <span class="campo-error" id="errorConcepto" hidden></span>
+            </div>
+            <div class="campo">
+              <label for="cantidad">Importe</label>
+              <div class="input-euro">
+                <span class="euro-simbolo">€</span>
+                <input id="cantidad" name="cantidad" type="number" step="0.01" min="0.01" placeholder="0,00" inputmode="decimal">
+              </div>
+              <span class="campo-error" id="errorCantidad" hidden></span>
+            </div>
+            <div class="campo">
+              <label for="fecha">Fecha</label>
+              <input id="fecha" name="fecha" type="date">
+            </div>
+            <div class="campo campo-ancho">
+              <label id="labelCategorias">Categoría</label>
+              <div class="chips" id="chipsCategoria" role="radiogroup" aria-labelledby="labelCategorias"></div>
+              <span class="campo-error" id="errorCategoria" hidden></span>
+            </div>
+            <div class="campo campo-ancho botones-form">
+              <button class="boton" type="submit" id="btnEnviar">Añadir gasto</button>
+              <button class="boton boton-secundario" type="button" id="btnCancelarEdicion" hidden>Cancelar edición</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="tarjeta">
+          <div class="cabecera-tarjeta">
+            <h2>Gastos de <span id="mesListaLabel">—</span></h2>
+            <div class="filtros">
+              <input id="buscar" type="search" placeholder="Buscar…" aria-label="Buscar gasto por concepto">
+              <select id="filtroCategoria" aria-label="Filtrar por categoría">
+                <option value="">Todas las categorías</option>
+              </select>
+            </div>
+          </div>
+          <ul id="listaGastos" class="lista"></ul>
+          <div id="vacio" class="vacio" hidden>
+            <svg class="vacio-dibujo" viewBox="0 0 120 92" aria-hidden="true">
+              <rect x="14" y="10" width="92" height="70" rx="8" fill="#fffcf2" stroke="#191512" stroke-width="3"/>
+              <line x1="30" y1="30" x2="90" y2="30" stroke="#191512" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+              <line x1="30" y1="44" x2="90" y2="44" stroke="#191512" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+              <line x1="30" y1="58" x2="70" y2="58" stroke="#191512" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+              <circle cx="92" cy="66" r="15" fill="#ffd83d" stroke="#191512" stroke-width="3"/>
+              <line x1="92" y1="59" x2="92" y2="73" stroke="#191512" stroke-width="3" stroke-linecap="round"/>
+              <line x1="85" y1="66" x2="99" y2="66" stroke="#191512" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <p id="vacioTexto">No hay gastos este mes. ¡Añade el primero!</p>
+            <button id="btnPrimerGasto" class="boton" type="button">Añade tu primer gasto</button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Columna derecha: gráficos -->
+      <div class="columna">
+        <section class="tarjeta">
+          <h2>Por categoría</h2>
+          <div id="graficoCategoria" class="grafico"></div>
+          <div id="leyendaCategoria" class="leyenda"></div>
+        </section>
+
+        <section class="tarjeta">
+          <h2>Día a día</h2>
+          <div id="graficoDia" class="grafico"></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="pie">
+      Hecho con <strong>Java</strong> + <strong>SQLite</strong> + <strong>JavaScript</strong> · Proyecto personal
+    </footer>
+  </main>
+
+  <!-- Tooltip flotante para los gráficos -->
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <!-- Modal de confirmación para borrar -->
+  <div id="modalFondo" class="modal-fondo" hidden>
+    <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+      <h2 id="modalTitulo">¿Eliminar gasto?</h2>
+      <p id="modalTexto"></p>
+      <div class="modal-botones">
+        <button id="btnCancelarModal" class="boton boton-secundario" type="button">Cancelar</button>
+        <button id="btnConfirmarModal" class="boton boton-peligro" type="button">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast-contenedor" aria-live="polite"></div>
+
+  <script src="js/app.js?v=6"></script>
+</body>
+</html>
