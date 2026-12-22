@@ -1,0 +1,10 @@
+# clases compiladas
+out/
+*.class
+
+# base de datos local (se regenera sola al arrancar)
+data/
+
+# temporales
+sources.tmp
+*.log
